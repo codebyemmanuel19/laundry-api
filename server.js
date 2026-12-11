@@ -399,4 +399,5 @@ const PORT = process.env.PORT || 5000;
 require('./extra')(app, pool, auth, ah);
 require('./settings')(app, pool, auth, ah);
 require('./stats')(app, pool, auth, ah);
+require('./billing')(app, pool, auth, ah);
 app.listen(PORT, () => console.log('Laundry API running on port ' + PORT));
