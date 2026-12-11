@@ -1,8 +1,9 @@
 module.exports = function (app, pool, auth, ah) {
   pool.query(`
-    ALTER TABLE businesses ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz DEFAULT (now() + interval '14 days');
+    ALTER TABLE businesses ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz DEFAULT (now() + interval '7 days');
+    ALTER TABLE businesses ALTER COLUMN trial_ends_at SET DEFAULT (now() + interval '7 days');
     ALTER TABLE businesses ADD COLUMN IF NOT EXISTS paid_until timestamptz;
-    UPDATE businesses SET trial_ends_at = now() + interval '14 days' WHERE trial_ends_at IS NULL;
+    UPDATE businesses SET trial_ends_at = now() + interval '7 days' WHERE trial_ends_at IS NULL;
   `).then(() => console.log('billing ready')).catch((e) => console.error('billing setup', e.message));
 
   app.get('/api/billing', auth, ah(async (req, res) => {
