@@ -1,9 +1,10 @@
 const RANGES = {
   today: ["date_trunc('day', t.n)", "date_trunc('day', t.n) + interval '1 day'"],
   week: ["date_trunc('day', t.n) - interval '6 days'", "date_trunc('day', t.n) + interval '1 day'"],
+  days28: ["date_trunc('day', t.n) - interval '27 days'", "date_trunc('day', t.n) + interval '1 day'"],
   month: ["date_trunc('month', t.n)", "date_trunc('month', t.n) + interval '1 month'"],
   last_month: ["date_trunc('month', t.n) - interval '1 month'", "date_trunc('month', t.n)"],
-  year: ["date_trunc('day', t.n) - interval '1 year' + interval '1 day'", "date_trunc('day', t.n) + interval '1 day'"],
+  year: ["date_trunc('day', t.n) - interval '364 days'", "date_trunc('day', t.n) + interval '1 day'"],
 };
 
 module.exports = function (app, pool, auth, ah) {
@@ -19,9 +20,24 @@ module.exports = function (app, pool, auth, ah) {
 
   app.get('/api/stats', auth, ah(async (req, res) => {
     const period = String(req.query.period || 'month');
-    const range = RANGES[period];
-    if (!range) return res.status(400).json({ error: 'Bad period' });
-    const [s, e] = range;
+    const params = [req.user.businessId];
+    let s, e;
+    let from = null, to = null;
+
+    if (period === 'custom') {
+      from = String(req.query.from || '');
+      to = String(req.query.to || '');
+      const ok = /^\d{4}-\d{2}-\d{2}$/;
+      if (!ok.test(from) || !ok.test(to) || from > to) return res.status(400).json({ error: 'Bad dates' });
+      s = '$2::date::timestamp';
+      e = '($3::date + 1)::timestamp';
+      params.push(from, to);
+    } else {
+      const range = RANGES[period];
+      if (!range) return res.status(400).json({ error: 'Bad period' });
+      s = range[0];
+      e = range[1];
+    }
     const now = "(SELECT now() AT TIME ZONE 'Africa/Lagos' AS n) t";
 
     const inc = await pool.query(
@@ -30,7 +46,7 @@ module.exports = function (app, pool, auth, ah) {
         WHERE o.business_id = $1 AND o.status <> 'cancelled'
           AND (p.${payCol} AT TIME ZONE 'Africa/Lagos') >= ${s}
           AND (p.${payCol} AT TIME ZONE 'Africa/Lagos') < ${e}`,
-      [req.user.businessId]
+      params
     );
     const cnt = await pool.query(
       `SELECT COUNT(*)::int AS orders
@@ -38,8 +54,8 @@ module.exports = function (app, pool, auth, ah) {
         WHERE o.business_id = $1 AND o.status <> 'cancelled'
           AND (o.created_at AT TIME ZONE 'Africa/Lagos') >= ${s}
           AND (o.created_at AT TIME ZONE 'Africa/Lagos') < ${e}`,
-      [req.user.businessId]
+      params
     );
-    res.json({ period, income: inc.rows[0].income, orders: cnt.rows[0].orders });
+    res.json({ period, from, to, income: inc.rows[0].income, orders: cnt.rows[0].orders });
   }));
 };
