@@ -268,7 +268,7 @@ app.get('/api/orders', auth, ah(async (req, res) => {
      WHERE o.business_id = $1
        AND ($2::text = '' OR o.status = $2)
        AND ($3::text = '' OR c.name ILIKE '%' || $3 || '%' OR c.phone ILIKE '%' || $3 || '%' OR o.receipt_no ILIKE '%' || $3 || '%')
-       AND ($4::text <> '1' OR o.total > o.amount_paid)
+       AND ($4::text <> '1' OR (o.total > o.amount_paid AND o.status <> 'cancelled'))
      ORDER BY o.created_at DESC
      LIMIT $5 OFFSET $6`,
     [req.user.businessId, status, q, owing, limit, offset]
