@@ -172,7 +172,7 @@ app.get('/api/customers/:id', auth, ah(async (req, res) => {
 }));
 
 // ---------- create order ----------
-app.post('/api/orders', auth, ah(async (req, res) => {
+app.post('/api/orders', auth, guard, ah(async (req, res) => {
   const businessId = req.user.businessId;
   const { customerId, customer, items, discount, amountPaid, note } = req.body;
 
@@ -304,7 +304,7 @@ app.get('/api/orders/:id', auth, ah(async (req, res) => {
 }));
 
 // ---------- add a payment to an order ----------
-app.post('/api/orders/:id/payments', auth, ah(async (req, res) => {
+app.post('/api/orders/:id/payments', auth, guard, ah(async (req, res) => {
   const id = parseInt(req.params.id, 10);
   const amount = Number(req.body.amount);
   const method = ['cash', 'transfer', 'pos'].includes(req.body.method) ? req.body.method : 'cash';
@@ -401,3 +401,6 @@ require('./settings')(app, pool, auth, ah);
 require('./stats')(app, pool, auth, ah);
 require('./billing')(app, pool, auth, ah);
 app.listen(PORT, () => console.log('Laundry API running on port ' + PORT));
+function guard(req, res, next) {
+  return require('./billing').guard(pool)(req, res, next);
+}

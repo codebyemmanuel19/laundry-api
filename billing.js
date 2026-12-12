@@ -23,3 +23,17 @@ module.exports = function (app, pool, auth, ah) {
     });
   }));
 };
+module.exports.guard = (pool) => async (req, res, next) => {
+  try {
+    const bid = (req.user || req.auth || {}).businessId;
+    const r = await pool.query('SELECT trial_ends_at, paid_until FROM businesses WHERE id = $1', [bid]);
+    const b = r.rows[0] || {};
+    const now = Date.now();
+    const paid = b.paid_until && new Date(b.paid_until).getTime() > now;
+    const trial = b.trial_ends_at && new Date(b.trial_ends_at).getTime() > now;
+    if (!paid && !trial) {
+      return res.status(402).json({ error: 'Your trial has ended. Pay \u20A63,000 in Settings to continue.' });
+    }
+  } catch (e) {}
+  next();
+};
